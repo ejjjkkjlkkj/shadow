@@ -1,0 +1,51 @@
+name: entrainement-shadow
+
+on:
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: "Duree d'entrainement (minutes)"
+        default: "300"
+        required: false
+      mo:
+        description: "Taille du corpus Wikipedia 2026 (Mo)"
+        default: "300"
+        required: false
+
+permissions:
+  contents: write
+
+jobs:
+  entrainer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Installer PyTorch CPU
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install torch numpy --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
+
+      - name: Creer la graine (EGSA hexadecimal)
+        run: python generer_graine.py --graine 20261130 --sortie graine/graine.hex
+
+      - name: Construire le corpus Wikipedia 2026 (CC BY-SA)
+        run: python tools/build_wiki_corpus.py --url https://dumps.wikimedia.org/frwiki/20261001/frwiki-20261001-pages-articles-multistream.xml.bz2 --max-mb "${{ github.event.inputs.mo || '300' }}" --sortie corpus
+
+      - name: Entrainer depuis la graine
+        run: python entrainer_texte.py --corpus corpus/corpus.txt --graine graine/graine.hex --sortie run --minutes "${{ github.event.inputs.minutes || '300' }}"
+
+      - name: Publier graine, checkpoint et evaluation dans le depot
+        run: |
+          mkdir -p models/shadow
+          cp run/checkpoint.hex run/evaluation.json corpus/corpus.meta.json models/shadow/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add graine models/shadow
+          git commit -m "Shadow : graine et checkpoint, run ${{ github.run_number }}" || echo "rien a publier"
+          git push
