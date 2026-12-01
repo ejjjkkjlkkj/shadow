@@ -8,8 +8,8 @@ on:
         default: "300"
         required: false
       mo:
-        description: "Taille du corpus de documentation Windows (Mo)"
-        default: "300"
+        description: "Taille du corpus de documentation Windows (Mo de texte)"
+        default: "1200"
         required: false
 
 permissions:
@@ -31,22 +31,26 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install torch numpy --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
 
-      - name: Creer la graine (EGSA hexadecimal)
-        run: python generer_graine.py --graine 20261130 --sortie graine/graine.hex
+      - name: Creer la graine (EGSA hexadecimal) si absente
+        run: |
+          if [ ! -f models/shadow/checkpoint.hex ]; then python generer_graine.py --graine 20261130 --sortie graine/graine.hex; fi
 
-      - name: Telecharger la documentation Windows (MicrosoftDocs, CC BY 4.0)
+      - name: Telecharger les depots de documentation Windows (MicrosoftDocs, CC BY 4.0 ou MIT)
         run: |
           mkdir -p archives
-          for r in win32 windows-driver-docs windows-powershell-docs; do
+          for r in win32 windows-driver-docs windows-dev-docs windowsserverdocs windows-powershell-docs windows-driver-docs-ddi sysinternals windows-topic-specific-samples; do
             curl -fL --retry 5 --retry-delay 10 -o "archives/$r.tar.gz" "https://api.github.com/repos/MicrosoftDocs/$r/tarball"
           done
           ls -l archives
 
       - name: Construire le corpus Windows
-        run: python tools/build_docs_corpus.py --archives archives/win32.tar.gz archives/windows-driver-docs.tar.gz archives/windows-powershell-docs.tar.gz --max-mb "${{ github.event.inputs.mo || '300' }}" --sortie corpus
+        run: |
+          python tools/build_docs_corpus.py --archives archives/win32.tar.gz archives/windows-driver-docs.tar.gz archives/windows-dev-docs.tar.gz archives/windowsserverdocs.tar.gz archives/windows-powershell-docs.tar.gz archives/windows-driver-docs-ddi.tar.gz archives/sysinternals.tar.gz archives/windows-topic-specific-samples.tar.gz --max-mb "${{ github.event.inputs.mo || '1200' }}" --sortie corpus
 
-      - name: Entrainer depuis la graine
-        run: python entrainer_texte.py --corpus corpus/corpus.txt --graine graine/graine.hex --sortie run --minutes "${{ github.event.inputs.minutes || '300' }}"
+      - name: Entrainer (reprise du dernier checkpoint publie, sinon graine)
+        run: |
+          if [ -f models/shadow/checkpoint.hex ]; then INIT=models/shadow/checkpoint.hex; else INIT=graine/graine.hex; fi
+          python entrainer_texte.py --corpus corpus/corpus.txt --graine "$INIT" --sortie run --minutes "${{ github.event.inputs.minutes || '300' }}"
 
       - name: Publier graine, checkpoint et evaluation dans le depot
         run: |
@@ -55,5 +59,5 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add graine models/shadow
-          git commit -m "Shadow : graine et checkpoint sur documentation Windows, run ${{ github.run_number }}" || echo "rien a publier"
+          git commit -m "Shadow : checkpoint sur documentation Windows, run ${{ github.run_number }}" || echo "rien a publier"
           git push
