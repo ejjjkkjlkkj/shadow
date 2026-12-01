@@ -8,7 +8,7 @@ on:
         default: "300"
         required: false
       mo:
-        description: "Taille du corpus Wikipedia 2026 (Mo)"
+        description: "Taille du corpus Wikipedia 2026 (Mo de texte)"
         default: "300"
         required: false
 
@@ -34,8 +34,14 @@ jobs:
       - name: Creer la graine (EGSA hexadecimal)
         run: python generer_graine.py --graine 20261130 --sortie graine/graine.hex
 
-      - name: Construire le corpus Wikipedia 2026 (CC BY-SA)
-        run: python tools/build_wiki_corpus.py --url https://dumps.wikimedia.org/frwiki/20261001/frwiki-20261001-pages-articles-multistream.xml.bz2 --max-mb "${{ github.event.inputs.mo || '300' }}" --sortie corpus
+      - name: Telecharger le debut du dump Wikipedia 2026 (120 Mo compresses, CC BY-SA)
+        run: |
+          curl -fL --retry 5 --retry-delay 10 -r 0-125829119 -o dump-frwiki-20261001.xml.bz2 \
+            https://dumps.wikimedia.org/frwiki/20261001/frwiki-20261001-pages-articles-multistream.xml.bz2 || test -s dump-frwiki-20261001.xml.bz2
+          ls -l dump-frwiki-20261001.xml.bz2
+
+      - name: Construire le corpus
+        run: python tools/build_wiki_corpus.py --fichier dump-frwiki-20261001.xml.bz2 --source "https://dumps.wikimedia.org/frwiki/20261001/frwiki-20261001-pages-articles-multistream.xml.bz2 (plage 0-125829119)" --max-mb "${{ github.event.inputs.mo || '300' }}" --sortie corpus
 
       - name: Entrainer depuis la graine
         run: python entrainer_texte.py --corpus corpus/corpus.txt --graine graine/graine.hex --sortie run --minutes "${{ github.event.inputs.minutes || '300' }}"
