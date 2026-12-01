@@ -8,7 +8,7 @@ on:
         default: "300"
         required: false
       mo:
-        description: "Taille du corpus Wikipedia 2026 (Mo de texte)"
+        description: "Taille du corpus de documentation Windows (Mo)"
         default: "300"
         required: false
 
@@ -34,14 +34,16 @@ jobs:
       - name: Creer la graine (EGSA hexadecimal)
         run: python generer_graine.py --graine 20261130 --sortie graine/graine.hex
 
-      - name: Telecharger le debut du dump Wikipedia 2026 (120 Mo compresses, CC BY-SA)
+      - name: Telecharger la documentation Windows (MicrosoftDocs, CC BY 4.0)
         run: |
-          curl -fL --retry 5 --retry-delay 10 -r 0-125829119 -o dump-frwiki-20261001.xml.bz2 \
-            https://dumps.wikimedia.org/frwiki/20261001/frwiki-20261001-pages-articles-multistream.xml.bz2 || test -s dump-frwiki-20261001.xml.bz2
-          ls -l dump-frwiki-20261001.xml.bz2
+          mkdir -p archives
+          for r in win32 windows-driver-docs windows-powershell-docs; do
+            curl -fL --retry 5 --retry-delay 10 -o "archives/$r.tar.gz" "https://api.github.com/repos/MicrosoftDocs/$r/tarball"
+          done
+          ls -l archives
 
-      - name: Construire le corpus
-        run: python tools/build_wiki_corpus.py --fichier dump-frwiki-20261001.xml.bz2 --source "https://dumps.wikimedia.org/frwiki/20261001/frwiki-20261001-pages-articles-multistream.xml.bz2 (plage 0-125829119)" --max-mb "${{ github.event.inputs.mo || '300' }}" --sortie corpus
+      - name: Construire le corpus Windows
+        run: python tools/build_docs_corpus.py --archives archives/win32.tar.gz archives/windows-driver-docs.tar.gz archives/windows-powershell-docs.tar.gz --max-mb "${{ github.event.inputs.mo || '300' }}" --sortie corpus
 
       - name: Entrainer depuis la graine
         run: python entrainer_texte.py --corpus corpus/corpus.txt --graine graine/graine.hex --sortie run --minutes "${{ github.event.inputs.minutes || '300' }}"
@@ -53,5 +55,5 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add graine models/shadow
-          git commit -m "Shadow : graine et checkpoint, run ${{ github.run_number }}" || echo "rien a publier"
+          git commit -m "Shadow : graine et checkpoint sur documentation Windows, run ${{ github.run_number }}" || echo "rien a publier"
           git push
