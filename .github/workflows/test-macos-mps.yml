@@ -1,0 +1,50 @@
+name: test-macos-mps
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verifier:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - name: Materiel du runner
+        run: |
+          sysctl -n machdep.cpu.brand_string || true
+          sysctl -n hw.ncpu
+          sysctl -n hw.memsize | awk '{printf "RAM : %.1f Go\n", $1/1073741824}'
+          system_profiler SPDisplaysDataType 2>/dev/null | grep -E "Chipset|Metal" || true
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Installer PyTorch (macOS)
+        run: python -m pip install --upgrade pip torch
+
+      - name: Tester MPS et comparer CPU / GPU
+        run: |
+          python - <<'PY'
+          import time, torch
+          print("torch", torch.__version__)
+          mps = torch.backends.mps.is_available()
+          print("MPS disponible :", mps)
+          n = 2048
+          def mesure(dev):
+              a = torch.randn(n, n, device=dev); b = torch.randn(n, n, device=dev)
+              (a @ b).sum().item()
+              t = time.time()
+              for _ in range(10):
+                  c = a @ b
+              c.sum().item()
+              return (time.time() - t) / 10
+          tc = mesure("cpu")
+          print("CPU : %.4f s par multiplication %dx%d" % (tc, n, n))
+          if mps:
+              tg = mesure("mps")
+              print("MPS : %.4f s par multiplication %dx%d" % (tg, n, n))
+              print("acceleration MPS/CPU : x%.1f" % (tc / tg))
+          PY
