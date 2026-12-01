@@ -35,9 +35,10 @@ jobs:
         run: |
           if [ ! -f models/shadow/checkpoint.hex ]; then python generer_graine.py --graine 20261130 --sortie graine/graine.hex; fi
 
-      - name: Telecharger les depots de documentation et outils Microsoft (CC BY 4.0 ou MIT)
+      - name: Telecharger la documentation Windows ML et les depots Microsoft (CC BY 4.0 ou MIT)
         run: |
           mkdir -p archives
+          curl -fL --retry 5 --retry-delay 10 -o "archives/windows-ai-docs.tar.gz" "https://api.github.com/repos/MicrosoftDocs/windows-ai-docs/tarball"
           for r in win32 windows-driver-docs windows-dev-docs windowsserverdocs windows-powershell-docs windows-driver-docs-ddi sysinternals windows-topic-specific-samples; do
             curl -fL --retry 5 --retry-delay 10 -o "archives/$r.tar.gz" "https://api.github.com/repos/MicrosoftDocs/$r/tarball"
           done
@@ -47,9 +48,9 @@ jobs:
           done
           ls -l archives
 
-      - name: Construire le corpus Windows et outils Microsoft
+      - name: Construire le corpus (Windows ML en premier)
         run: |
-          python tools/build_docs_corpus.py --archives archives/win32.tar.gz archives/windows-driver-docs.tar.gz archives/windows-dev-docs.tar.gz archives/windowsserverdocs.tar.gz archives/windows-powershell-docs.tar.gz archives/windows-driver-docs-ddi.tar.gz archives/sysinternals.tar.gz archives/windows-topic-specific-samples.tar.gz archives/dotnet_docs.tar.gz archives/microsoft_WindowsAppSDK.tar.gz archives/microsoft_ai-dev-gallery.tar.gz archives/microsoft_Windows-Machine-Learning.tar.gz --max-mb "${{ github.event.inputs.mo || '1200' }}" --sortie corpus
+          python tools/build_docs_corpus.py --archives archives/windows-ai-docs.tar.gz archives/win32.tar.gz archives/windows-driver-docs.tar.gz archives/windows-dev-docs.tar.gz archives/windowsserverdocs.tar.gz archives/windows-powershell-docs.tar.gz archives/windows-driver-docs-ddi.tar.gz archives/sysinternals.tar.gz archives/windows-topic-specific-samples.tar.gz archives/dotnet_docs.tar.gz archives/microsoft_WindowsAppSDK.tar.gz archives/microsoft_ai-dev-gallery.tar.gz archives/microsoft_Windows-Machine-Learning.tar.gz --max-mb "${{ github.event.inputs.mo || '1200' }}" --sortie corpus
 
       - name: Entrainer (reprise du dernier checkpoint publie, sinon graine)
         run: |
@@ -63,5 +64,5 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add graine models/shadow
-          git commit -m "Shadow : checkpoint sur documentation Windows et outils Microsoft, run ${{ github.run_number }}" || echo "rien a publier"
+          git commit -m "Shadow : checkpoint sur documentation Windows ML et outils Microsoft, run ${{ github.run_number }}" || echo "rien a publier"
           git push
