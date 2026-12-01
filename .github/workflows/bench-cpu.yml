@@ -1,0 +1,43 @@
+name: bench-cpu
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bench:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - name: Materiel
+        run: |
+          python3 -c "import os,platform; print(platform.platform(), 'cpus', os.cpu_count())"
+          if [ "$(uname)" = "Darwin" ]; then sysctl -n machdep.cpu.brand_string; sysctl -n hw.memsize | awk '{printf "RAM %.1f Go\n", $1/1073741824}'; else grep -m1 'model name' /proc/cpuinfo; grep MemTotal /proc/meminfo; fi
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Installer PyTorch CPU
+        run: python -m pip install --upgrade pip torch numpy
+      - name: Benchmark CPU
+        run: |
+          python - <<'PY'
+          import time, torch
+          torch.set_num_threads(torch.get_num_threads())
+          print("threads torch :", torch.get_num_threads())
+          for n in (1024, 2048, 4096):
+              a = torch.randn(n, n); b = torch.randn(n, n)
+              (a @ b).sum().item()
+              t = time.time()
+              for _ in range(5):
+                  c = a @ b
+              c.sum().item()
+              dt = (time.time() - t) / 5
+              gflops = 2 * n**3 / dt / 1e9
+              print("matmul %dx%d : %.4f s  (%.1f GFLOPS)" % (n, n, dt, gflops))
+          PY
