@@ -1,67 +1,67 @@
 name: entrainement-shadow
 
 on:
-  workflow_dis patch:
+  workflow_dispatch:
     inputs:
       minutes:
-        des cription: "Duree d'entrainement (minutes)"
-         default: "300"
+        description: "Duree d'entrainement (minutes)"
+        default: "300"
         required: false
-       mo:
-        description: "Taille du cor pus de documentation Windows (Mo de texte)"
-         default: "1200"
-        required: fals e
+      mo:
+        description: "Taille du corpus de documentation Windows (Mo de texte)"
+        default: "1200"
+        required: false
 
 permissions:
   contents: write
 
 jobs:
-  en trainer:
+  entrainer:
     runs-on: ubuntu-latest
-    timeo ut-minutes: 350
+    timeout-minutes: 350
     steps:
-      - uses: acti ons/checkout@v4
+      - uses: actions/checkout@v4
 
-      - uses: actions/setup- python@v5
+      - uses: actions/setup-python@v5
         with:
-          python-vers ion: "3.11"
+          python-version: "3.11"
 
-      - name: Installer PyTorch  CPU
+      - name: Installer PyTorch CPU
         run: |
-          python -m pip in stall --upgrade pip
-          python -m pip i nstall torch numpy --index-url https://downlo ad.pytorch.org/whl/cpu --extra-index-url http s://pypi.org/simple
+          python -m pip install --upgrade pip
+          python -m pip install torch numpy --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
 
-      - name: Creer la g raine (EGSA hexadecimal) si absente
-        r un: |
-          if [ ! -f models/shadow/check point.hex ]; then python generer_graine.py -- graine 20261130 --sortie graine/graine.hex; f i
-
-      - name: Telecharger les depots de do cumentation Windows (MicrosoftDocs, CC BY 4.0  ou MIT)
+      - name: Creer la graine (EGSA hexadecimal) si absente
         run: |
-          mkdir -p ar chives
-          for r in win32 windows-drive r-docs windows-dev-docs windowsserverdocs win dows-powershell-docs windows-driver-docs-ddi  sysinternals windows-topic-specific-samples;  do
-            curl -fL --retry 5 --retry-del ay 10 -o "archives/$r.tar.gz" "https://api.gi thub.com/repos/MicrosoftDocs/$r/tarball"
-           done
+          if [ ! -f models/shadow/checkpoint.hex ]; then python generer_graine.py --graine 20261130 --sortie graine/graine.hex; fi
+
+      - name: Telecharger les depots de documentation et outils Microsoft (CC BY 4.0 ou MIT)
+        run: |
+          mkdir -p archives
+          for r in win32 windows-driver-docs windows-dev-docs windowsserverdocs windows-powershell-docs windows-driver-docs-ddi sysinternals windows-topic-specific-samples; do
+            curl -fL --retry 5 --retry-delay 10 -o "archives/$r.tar.gz" "https://api.github.com/repos/MicrosoftDocs/$r/tarball"
+          done
           for r in dotnet/docs microsoft/WindowsAppSDK microsoft/ai-dev-gallery microsoft/Windows-Machine-Learning; do
             nom=$(echo "$r" | tr '/' '_')
             curl -fL --retry 5 --retry-delay 10 -o "archives/$nom.tar.gz" "https://api.github.com/repos/$r/tarball"
           done
           ls -l archives
 
-      -  name: Construire le corpus Windows
-        ru n: |
-          python tools/build_docs_corpus .py --archives archives/win32.tar.gz archives /windows-driver-docs.tar.gz archives/windows- dev-docs.tar.gz archives/windowsserverdocs.ta r.gz archives/windows-powershell-docs.tar.gz  archives/windows-driver-docs-ddi.tar.gz archi ves/sysinternals.tar.gz archives/windows-topi c-specific-samples.tar.gz --max-mb "${{ githu b.event.inputs.mo || '1200' }}" --sortie corp us
+      - name: Construire le corpus Windows et outils Microsoft
+        run: |
+          python tools/build_docs_corpus.py --archives archives/win32.tar.gz archives/windows-driver-docs.tar.gz archives/windows-dev-docs.tar.gz archives/windowsserverdocs.tar.gz archives/windows-powershell-docs.tar.gz archives/windows-driver-docs-ddi.tar.gz archives/sysinternals.tar.gz archives/windows-topic-specific-samples.tar.gz archives/dotnet_docs.tar.gz archives/microsoft_WindowsAppSDK.tar.gz archives/microsoft_ai-dev-gallery.tar.gz archives/microsoft_Windows-Machine-Learning.tar.gz --max-mb "${{ github.event.inputs.mo || '1200' }}" --sortie corpus
 
-      - name: Entrainer (reprise du derni er checkpoint publie, sinon graine)
-        r un: |
-          if [ -f models/shadow/checkpo int.hex ]; then INIT=models/shadow/checkpoint .hex; else INIT=graine/graine.hex; fi
-           python entrainer_texte.py --corpus corpus/ corpus.txt --graine "$INIT" --sortie run --mi nutes "${{ github.event.inputs.minutes || '30 0' }}"
+      - name: Entrainer (reprise du dernier checkpoint publie, sinon graine)
+        run: |
+          if [ -f models/shadow/checkpoint.hex ]; then INIT=models/shadow/checkpoint.hex; else INIT=graine/graine.hex; fi
+          python entrainer_texte.py --corpus corpus/corpus.txt --graine "$INIT" --sortie run --minutes "${{ github.event.inputs.minutes || '300' }}"
 
-      - name: Publier graine, checkpo int et evaluation dans le depot
-        run:  |
+      - name: Publier graine, checkpoint et evaluation dans le depot
+        run: |
           mkdir -p models/shadow
-           cp run/checkpoint.hex run/evaluation.json cor pus/corpus.meta.json models/shadow/
-           git config user.name "github-actions[bot]"
-           git config user.email "41898282+gith ub-actions[bot]@users.noreply.github.com"
-           git add graine models/shadow
-           git commit -m "Shadow : checkpoint sur docum entation Windows, run ${{ github.run_number } }" || echo "rien a publier"
-          git pus h 
+          cp run/checkpoint.hex run/evaluation.json corpus/corpus.meta.json models/shadow/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add graine models/shadow
+          git commit -m "Shadow : checkpoint sur documentation Windows et outils Microsoft, run ${{ github.run_number }}" || echo "rien a publier"
+          git push
