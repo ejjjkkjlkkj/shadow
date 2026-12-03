@@ -1,7 +1,7 @@
-"""Construit un corpus UTF-8 a partir de la documentation Windows de MicrosoftDocs (CC BY 4.0).
+"""Construit un corpus UTF-8 depuis des archives Markdown et trace leur licence.
 
-Lit des archives tar.gz (depots GitHub MicrosoftDocs), ne garde que les fichiers .md,
-retire le front-matter YAML, et s'arrete a la taille demandee. Les metadonnees sont ecrites a cote.
+Les archives sont classees explicitement en CC BY 4.0, MIT ou licence non precisee.
+Les metadonnees associent chaque archive a sa licence et empreinte le corpus produit.
 """
 from __future__ import annotations
 
