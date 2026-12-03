@@ -10,6 +10,7 @@ import argparse
 import bz2
 import hashlib
 import json
+import math
 import re
 from pathlib import Path
 from xml.etree import ElementTree as ET
@@ -40,6 +41,8 @@ def main() -> None:
     p.add_argument("--sortie", type=Path, default=Path("corpus"))
     a = p.parse_args()
 
+    if not math.isfinite(a.max_mb) or a.max_mb <= 0:
+        p.error("--max-mb doit etre un nombre fini strictement positif")
     limite = int(a.max_mb * 1_000_000)
     a.sortie.mkdir(parents=True, exist_ok=True)
     chemin = a.sortie / "corpus.txt"
