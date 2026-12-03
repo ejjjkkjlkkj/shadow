@@ -7,7 +7,7 @@ import pytest
 import torch
 
 from entrainer_texte import (
-    Modele, charger_checkpoint, exporter_hex, importer_hex, lot, evaluer,
+    Modele, charger_checkpoint, exporter_hex, importer_hex, lot, evaluer, sauvegarder_checkpoint,
 )
 from tools.build_docs_corpus import main as docs_main
 from tools.build_wiki_corpus import nettoyer
@@ -62,7 +62,7 @@ def test_checkpoint_round_trip_uses_safe_weights_only_loader(tmp_path, monkeypat
     model = petit_modele()
     optimizer = torch.optim.AdamW(model.parameters())
     path = tmp_path / "state.pt"
-    torch.save({"modele": model.state_dict(), "opt": optimizer.state_dict(), "pas": 12}, path)
+    sauvegarder_checkpoint({"modele": model.state_dict(), "opt": optimizer.state_dict(), "pas": 12}, path)
     original_load = torch.load
     seen = {}
 
@@ -78,6 +78,21 @@ def test_checkpoint_round_trip_uses_safe_weights_only_loader(tmp_path, monkeypat
     for name, tensor in model.state_dict().items():
         assert torch.equal(tensor, restored.state_dict()[name])
 
+
+
+
+def test_checkpoint_rejects_non_finite_optimizer_state(tmp_path):
+    model = petit_modele()
+    optimizer = torch.optim.AdamW(model.parameters())
+    model(torch.randint(0, 256, (2, 8))).sum().backward()
+    optimizer.step()
+    state = optimizer.state_dict()
+    first = next(iter(state["state"].values()))
+    first["exp_avg"][0, 0] = float("nan")
+    path = tmp_path / "nan-optimizer.pt"
+    sauvegarder_checkpoint({"modele": model.state_dict(), "opt": state, "pas": 1}, path)
+    with pytest.raises(ValueError, match="non finies"):
+        charger_checkpoint(path, petit_modele(), torch.optim.AdamW(petit_modele().parameters()))
 
 def test_checkpoint_rejects_invalid_step(tmp_path):
     model = petit_modele()
