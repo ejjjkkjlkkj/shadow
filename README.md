@@ -17,7 +17,7 @@ Shadow est un prototype expérimental de modèle de langage caractère/octet (vo
 Python 3.11 recommandé.
 
 ```bash
-python -m pip install torch numpy pytest
+python -m pip install -r requirements.txt
 python -m pytest -q
 python generer_graine.py --graine 20261130 --sortie graine/graine.hex
 ```
