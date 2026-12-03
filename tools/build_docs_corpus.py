@@ -16,6 +16,15 @@ from pathlib import Path
 FRONT_MATTER = re.compile(r"\A---\n.*?\n---\n", re.S)
 
 
+def empreinte_fichier(chemin: str) -> tuple[str, int]:
+    digest = hashlib.sha256()
+    taille = 0
+    with open(chemin, "rb") as source:
+        for bloc in iter(lambda: source.read(1024 * 1024), b""):
+            digest.update(bloc)
+            taille += len(bloc)
+    return digest.hexdigest(), taille
+
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--archives", nargs="*", default=[], help="archives sans licence specifiee")
@@ -67,7 +76,12 @@ def main() -> None:
 
     meta = {
         "sources": [
-            {"archive": Path(x).name, "licence": licence}
+            {
+                "archive": Path(x).name,
+                "licence": licence,
+                "sha256": empreinte_fichier(x)[0],
+                "octets_archive": empreinte_fichier(x)[1],
+            }
             for x, licence in archives
         ],
         "licence": "Voir les licences par archive dans le champ sources.",
