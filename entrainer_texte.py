@@ -18,6 +18,35 @@ VOCAB = 256
 FORMAT = "EGSA-HEX v1"
 
 
+def ecriture_atomique(chemin, ecrire):
+    temporaire = os.fspath(chemin) + ".tmp"
+    try:
+        with open(temporaire, "wb") as f:
+            ecrire(f)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(temporaire, chemin)
+    finally:
+        if os.path.exists(temporaire):
+            os.remove(temporaire)
+
+
+def sauvegarder_checkpoint(etat, chemin):
+    ecriture_atomique(chemin, lambda f: torch.save(etat, f))
+
+
+def valeurs_finies(objet):
+    if isinstance(objet, torch.Tensor):
+        return not (torch.is_floating_point(objet) or torch.is_complex(objet)) or bool(torch.isfinite(objet).all())
+    if isinstance(objet, float):
+        return math.isfinite(objet)
+    if isinstance(objet, dict):
+        return all(valeurs_finies(v) for v in objet.values())
+    if isinstance(objet, (list, tuple)):
+        return all(valeurs_finies(v) for v in objet)
+    return True
+
+
 class Modele(nn.Module):
     def __init__(self, ctx=256, d=128, couches=4, tetes=4):
         super().__init__()
@@ -40,13 +69,11 @@ class Modele(nn.Module):
 def exporter_hex(modele, chemin):
     lignes = [FORMAT]
     for nom, tenseur in modele.state_dict().items():
-        if nom == "masque":
-            continue
         t = tenseur.detach().cpu().to(torch.float32).contiguous()
         lignes.append("T " + nom + " " + " ".join(str(s) for s in t.shape))
         lignes.append(t.numpy().astype("<f4").tobytes().hex())
-    with open(chemin, "w", encoding="ascii") as f:
-        f.write("\n".join(lignes) + "\n")
+    contenu = ("\n".join(lignes) + "\n").encode("ascii")
+    ecriture_atomique(chemin, lambda f: f.write(contenu))
 
 
 def importer_hex(modele, chemin):
