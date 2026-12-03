@@ -59,10 +59,12 @@ def main() -> None:
     chemin = a.sortie / "corpus.txt"
     ecrit = 0
     fichiers = 0
+    sources = []
     with chemin.open("w", encoding="utf-8") as sortie:
-        for archive, _licence in archives:
+        for archive, licence in archives:
             if ecrit >= limite:
                 break
+            sources.append(meta_source(archive, licence))
             with tarfile.open(archive, "r:gz") as tar:
                 for membre in tar:
                     if ecrit >= limite:
@@ -86,9 +88,7 @@ def main() -> None:
                     fichiers += 1
 
     meta = {
-        "sources": [
-            meta_source(x, licence) for x, licence in archives
-        ],
+        "sources": sources,
         "licence": "Voir les licences par archive dans le champ sources.",
         "transformations": ["front-matter-yaml-retire", "lignes-vides-normalisees", "fichiers-md-seulement"],
         "fichiers_md": fichiers,
