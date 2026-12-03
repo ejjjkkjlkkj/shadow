@@ -118,15 +118,18 @@ def lot(data, debut, fin, taille, ctx, rng):
 def evaluer(modele, data, debut, fin, ctx, rng, n=200):
     if n < 1:
         raise ValueError("n doit etre superieur a zero")
-    if fin - debut < ctx + 2:
-        raise ValueError("corpus de validation trop court : augmenter la taille du corpus ou reduire --ctx")
+    if debut < 0 or fin > len(data) or fin - debut < ctx + 2:
+        raise ValueError("corpus de validation trop court ou bornes invalides")
+    etait_en_entrainement = modele.training
     modele.eval()
     total = 0.0
-    with torch.no_grad():
-        for _ in range(n):
-            x, y = lot(data, debut, fin, 16, ctx, rng)
-            total += F.cross_entropy(modele(x).reshape(-1, VOCAB), y.reshape(-1)).item()
-    modele.train()
+    try:
+        with torch.no_grad():
+            for _ in range(n):
+                x, y = lot(data, debut, fin, 16, ctx, rng)
+                total += F.cross_entropy(modele(x).reshape(-1, VOCAB), y.reshape(-1)).item()
+    finally:
+        modele.train(etait_en_entrainement)
     perte = total / n
     return {"perte_moyenne_nats": perte, "bits_par_octet": perte / math.log(2), "fenetres_evaluees": n * 16}
 
