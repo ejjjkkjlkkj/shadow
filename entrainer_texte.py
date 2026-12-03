@@ -187,7 +187,7 @@ def main():
         if pas % 500 == 0:
             sauvegarder_checkpoint({"modele": modele.state_dict(), "opt": opt.state_dict(), "pas": pas}, point)
 
-    torch.save({"modele": modele.state_dict(), "opt": opt.state_dict(), "pas": pas}, point)
+    sauvegarder_checkpoint({"modele": modele.state_dict(), "opt": opt.state_dict(), "pas": pas}, point)
     exporter_hex(modele, os.path.join(a.sortie, "checkpoint.hex"))
     ev = evaluer(modele, data, coupe, len(data), a.ctx, rng)
     ev.update({"pas": pas, "octets_entrainement": coupe, "octets_evaluation": len(data) - coupe})
