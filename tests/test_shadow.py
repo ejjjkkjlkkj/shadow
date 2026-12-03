@@ -143,4 +143,5 @@ def test_docs_builder_creates_utf8_corpus_and_metadata(tmp_path, monkeypatch):
     metadata = (tmp_path / "out/corpus.meta.json").read_text(encoding="utf-8")
     assert "Documentation" in corpus
     assert "title: test" not in corpus
-    assert "CC BY 4.0" in metadata\n    assert "docs.tar.gz" in metadata
+    assert "CC BY 4.0" in metadata
+    assert "docs.tar.gz" in metadata
