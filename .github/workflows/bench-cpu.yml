@@ -19,7 +19,7 @@ jobs:
         run: |
           python3 -c "import os,platform; print(platform.platform(), 'cpus', os.cpu_count())"
           if [ "$(uname)" = "Darwin" ]; then sysctl -n machdep.cpu.brand_string; sysctl -n hw.memsize | awk '{printf "RAM %.1f Go\n", $1/1073741824}'; else grep -m1 'model name' /proc/cpuinfo; grep MemTotal /proc/meminfo; fi
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
       - name: Installer PyTorch CPU
