@@ -27,7 +27,7 @@ jobs:
       - name: Installer les dependances
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -r requirements.txt
+          python -m pip install -r requirements.txt --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
       - name: Verifier la syntaxe Python
         run: python -m compileall -q entrainer_texte.py generer_graine.py tools tests
       - name: Executer les tests
