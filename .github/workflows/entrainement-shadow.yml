@@ -27,7 +27,7 @@ jobs:
       SHADOW_TRAIN_MINUTES: ${{ github.event.inputs.minutes || '300' }}
       SHADOW_CORPUS_MB: ${{ github.event.inputs.mo || '1200' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Valider les parametres du run
         run: |
@@ -45,7 +45,7 @@ jobs:
                   sys.exit(f"{name} doit etre compris entre {minimum} et {maximum}")
           PY
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
 
