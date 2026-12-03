@@ -76,13 +76,7 @@ def main() -> None:
 
     meta = {
         "sources": [
-            {
-                "archive": Path(x).name,
-                "licence": licence,
-                "sha256": empreinte_fichier(x)[0],
-                "octets_archive": empreinte_fichier(x)[1],
-            }
-            for x, licence in archives
+            meta_source(x, licence) for x, licence in archives
         ],
         "licence": "Voir les licences par archive dans le champ sources.",
         "transformations": ["front-matter-yaml-retire", "lignes-vides-normalisees", "fichiers-md-seulement"],
