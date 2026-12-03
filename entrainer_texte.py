@@ -64,8 +64,12 @@ def importer_hex(modele, chemin):
         nom = morceaux[1]
         forme = tuple(int(s) for s in morceaux[2:])
         donnees = np.frombuffer(bytes.fromhex(lignes[i + 1]), dtype="<f4")
+        if nom in charge:
+            raise ValueError("tenseur duplique : " + nom)
         if nom not in attendu or tuple(attendu[nom].shape) != forme or donnees.size != int(np.prod(forme)):
             raise ValueError("tenseur incompatible : " + nom)
+        if not np.isfinite(donnees).all():
+            raise ValueError("valeurs non finies dans le tenseur : " + nom)
         charge[nom] = torch.from_numpy(donnees.copy()).reshape(forme)
         i += 2
     manquants = set(attendu) - set(charge) - {"masque"}
@@ -75,6 +79,8 @@ def importer_hex(modele, chemin):
 
 
 def lot(data, debut, fin, taille, ctx, rng):
+    if taille < 1 or ctx < 1 or debut < 0 or fin > len(data) or fin - debut < ctx + 2:
+        raise ValueError("segment de donnees trop court ou parametres de lot invalides")
     idx = rng.integers(debut, fin - ctx - 1, size=taille)
     x = np.stack([data[i:i + ctx] for i in idx]).astype(np.int64)
     y = np.stack([data[i + 1:i + ctx + 1] for i in idx]).astype(np.int64)
@@ -82,6 +88,10 @@ def lot(data, debut, fin, taille, ctx, rng):
 
 
 def evaluer(modele, data, debut, fin, ctx, rng, n=200):
+    if n < 1:
+        raise ValueError("n doit etre superieur a zero")
+    if fin - debut < ctx + 2:
+        raise ValueError("corpus de validation trop court : augmenter la taille du corpus ou reduire --ctx")
     modele.eval()
     total = 0.0
     with torch.no_grad():
@@ -107,8 +117,14 @@ def main():
 
     torch.manual_seed(a.seed)
     rng = np.random.default_rng(a.seed)
+    if a.minutes <= 0 or a.lot < 1 or a.ctx < 2 or a.lr <= 0:
+        p.error("--minutes, --lr doivent etre positifs ; --lot >= 1 et --ctx >= 2")
+    if not os.path.isfile(a.corpus) or os.path.getsize(a.corpus) == 0:
+        p.error("corpus absent ou vide : " + a.corpus)
     data = np.memmap(a.corpus, dtype=np.uint8, mode="r")
     coupe = int(len(data) * 0.98)
+    if coupe < a.ctx + 2 or len(data) - coupe < a.ctx + 2:
+        p.error("corpus insuffisant : il faut au moins --ctx + 2 octets dans chaque partition (entrainement et evaluation)")
 
     modele = Modele(ctx=a.ctx)
     opt = torch.optim.AdamW(modele.parameters(), lr=a.lr, weight_decay=0.01)
