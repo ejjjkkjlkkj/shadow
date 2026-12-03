@@ -15,12 +15,35 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: shadow-training
+  cancel-in-progress: false
+
 jobs:
   entrainer:
     runs-on: ubuntu-latest
     timeout-minutes: 350
+    env:
+      SHADOW_TRAIN_MINUTES: ${{ github.event.inputs.minutes || '300' }}
+      SHADOW_CORPUS_MB: ${{ github.event.inputs.mo || '1200' }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Valider les parametres du run
+        run: |
+          python - <<'PY'
+          import math, os, sys
+          for name, minimum, maximum in (
+              ("SHADOW_TRAIN_MINUTES", 1, 300),
+              ("SHADOW_CORPUS_MB", 1, 1200),
+          ):
+              try:
+                  value = float(os.environ[name])
+              except (KeyError, ValueError):
+                  sys.exit(f"Parametre invalide : {name}")
+              if not math.isfinite(value) or not minimum <= value <= maximum:
+                  sys.exit(f"{name} doit etre compris entre {minimum} et {maximum}")
+          PY
 
       - uses: actions/setup-python@v5
         with:
@@ -50,12 +73,12 @@ jobs:
 
       - name: Construire le corpus (Windows ML en premier)
         run: |
-          python tools/build_docs_corpus.py --archives archives/windows-ai-docs.tar.gz archives/win32.tar.gz archives/windows-driver-docs.tar.gz archives/windows-dev-docs.tar.gz archives/windowsserverdocs.tar.gz archives/windows-powershell-docs.tar.gz archives/windows-driver-docs-ddi.tar.gz archives/sysinternals.tar.gz archives/windows-topic-specific-samples.tar.gz archives/dotnet_docs.tar.gz archives/microsoft_WindowsAppSDK.tar.gz archives/microsoft_ai-dev-gallery.tar.gz archives/microsoft_Windows-Machine-Learning.tar.gz --max-mb "${{ github.event.inputs.mo || '1200' }}" --sortie corpus
+          python tools/build_docs_corpus.py --archives archives/windows-ai-docs.tar.gz archives/win32.tar.gz archives/windows-driver-docs.tar.gz archives/windows-dev-docs.tar.gz archives/windowsserverdocs.tar.gz archives/windows-powershell-docs.tar.gz archives/windows-driver-docs-ddi.tar.gz archives/sysinternals.tar.gz archives/windows-topic-specific-samples.tar.gz archives/dotnet_docs.tar.gz archives/microsoft_WindowsAppSDK.tar.gz archives/microsoft_ai-dev-gallery.tar.gz archives/microsoft_Windows-Machine-Learning.tar.gz --max-mb "$SHADOW_CORPUS_MB" --sortie corpus
 
       - name: Entrainer (reprise du dernier checkpoint publie, sinon graine)
         run: |
           if [ -f models/shadow/checkpoint.hex ]; then INIT=models/shadow/checkpoint.hex; else INIT=graine/graine.hex; fi
-          python entrainer_texte.py --corpus corpus/corpus.txt --graine "$INIT" --sortie run --minutes "${{ github.event.inputs.minutes || '300' }}"
+          python entrainer_texte.py --corpus corpus/corpus.txt --graine "$INIT" --sortie run --minutes "$SHADOW_TRAIN_MINUTES"
 
       - name: Sauvegarder en artefact (filet de securite)
         uses: actions/upload-artifact@v4
@@ -77,5 +100,5 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add graine models/shadow
           git commit -m "Shadow : run ${{ github.run_number }}" || echo "rien a publier"
-          git pull --rebase origin main || true
-          git push || echo "push refuse : le modele reste dans l'artefact shadow-run-${{ github.run_number }}"
+          git pull --rebase origin main
+          git push origin HEAD:main
