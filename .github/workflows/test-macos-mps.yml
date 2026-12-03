@@ -18,7 +18,7 @@ jobs:
           sysctl -n hw.memsize | awk '{printf "RAM : %.1f Go\n", $1/1073741824}'
           system_profiler SPDisplaysDataType 2>/dev/null | grep -E "Chipset|Metal" || true
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
 
