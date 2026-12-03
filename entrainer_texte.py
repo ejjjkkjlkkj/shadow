@@ -96,11 +96,8 @@ def charger_checkpoint(chemin, modele, opt):
         raise ValueError("compteur de pas invalide")
     if not isinstance(etat["modele"], dict) or not isinstance(etat["opt"], dict):
         raise ValueError("etats modele/optimiseur invalides")
-    for nom, tenseur in etat["modele"].items():
-        if not isinstance(tenseur, torch.Tensor):
-            raise ValueError("poids invalide : " + str(nom))
-        if torch.is_floating_point(tenseur) and not torch.isfinite(tenseur).all():
-            raise ValueError("poids non fini : " + str(nom))
+    if not valeurs_finies(etat["modele"]) or not valeurs_finies(etat["opt"]):
+        raise ValueError("checkpoint contenant des valeurs non finies")
     modele.load_state_dict(etat["modele"], strict=True)
     opt.load_state_dict(etat["opt"])
     return etat["pas"]
@@ -188,7 +185,7 @@ def main():
         if pas % 200 == 0:
             print("pas {}  perte {:.4f}  bits/octet {:.3f}".format(pas, moy, moy / math.log(2)), flush=True)
         if pas % 500 == 0:
-            torch.save({"modele": modele.state_dict(), "opt": opt.state_dict(), "pas": pas}, point)
+            sauvegarder_checkpoint({"modele": modele.state_dict(), "opt": opt.state_dict(), "pas": pas}, point)
 
     torch.save({"modele": modele.state_dict(), "opt": opt.state_dict(), "pas": pas}, point)
     exporter_hex(modele, os.path.join(a.sortie, "checkpoint.hex"))
