@@ -37,12 +37,12 @@ def test_hex_checkpoint_round_trip(tmp_path):
 def test_hex_checkpoint_rejects_non_finite_values(tmp_path):
     model = petit_modele()
     path = tmp_path / "bad.hex"
-    path.write_text(
-        "EGSA-HEX v1\\nT emb.weight 256 16\\n" + ("00" * 4) + "\\n",
-        encoding="ascii",
-    )
-    with pytest.raises(ValueError):
-        importer_hex(model, path)
+    exporter_hex(model, path)
+    lines = path.read_text(encoding="ascii").splitlines()
+    lines[2] = ("0000c07f" * (256 * 16))
+    path.write_text("\\n".join(lines) + "\\n", encoding="ascii")
+    with pytest.raises(ValueError, match="non finies"):
+        importer_hex(petit_modele(), path)
 
 
 def test_hex_checkpoint_rejects_duplicate_and_missing_tensors(tmp_path):
