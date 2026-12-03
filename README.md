@@ -17,7 +17,7 @@ Shadow est un prototype expérimental de modèle de langage caractère/octet (vo
 Python 3.11 recommandé.
 
 ```bash
-python -m pip install torch numpy pytest
+python -m pip install -r requirements.txt
 python -m pytest -q
 python generer_graine.py --graine 20261130 --sortie graine/graine.hex
 ```
@@ -28,7 +28,7 @@ python generer_graine.py --graine 20261130 --sortie graine/graine.hex
 python tools/build_docs_corpus.py --archives docs.tar.gz --max-mb 10 --sortie corpus
 ```
 
-Le corpus et `corpus.meta.json` sont générés dans le dossier de sortie. Les archives doivent être téléchargées et vérifiées en amont. Respecter les licences des sources et conserver leurs attributions.
+Le corpus et `corpus.meta.json` sont générés dans le dossier de sortie. Les archives doivent être téléchargées et vérifiées en amont. Déclarer les groupes avec `--archives-cc-by` ou `--archives-mit` ; les sources non classées restent marquées `non_precisee`. Les métadonnées conservent la licence déclarée pour chaque archive. Vérifier la licence réelle de chaque dépôt avant de le classer et conserver ses attributions.
 
 ## Entraîner
 
@@ -54,4 +54,4 @@ Le fichier contient l'en-tête `EGSA-HEX v1`, puis des blocs nommés décrivant 
 
 ## Licence
 
-Code sous licence MIT. Les corpus générés restent soumis aux licences de leurs sources (notamment CC BY 4.0 pour MicrosoftDocs et CC BY-SA 4.0 pour Wikipedia).
+Code sous licence MIT. Les corpus générés restent soumis aux licences de leurs sources (notamment CC BY 4.0 pour MicrosoftDocs et dotnet/docs, MIT pour les dépôts Microsoft classés MIT, et CC BY-SA 4.0 pour Wikipedia). Vérifier les licences de chaque archive avant publication.
