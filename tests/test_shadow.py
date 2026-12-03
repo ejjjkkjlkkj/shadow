@@ -40,7 +40,7 @@ def test_hex_checkpoint_rejects_non_finite_values(tmp_path):
     exporter_hex(model, path)
     lines = path.read_text(encoding="ascii").splitlines()
     lines[2] = ("0000c07f" * (256 * 16))
-    path.write_text("\\n".join(lines) + "\\n", encoding="ascii")
+    path.write_text("\n".join(lines) + "\n", encoding="ascii")
     with pytest.raises(ValueError, match="non finies"):
         importer_hex(petit_modele(), path)
 
@@ -49,9 +49,9 @@ def test_hex_checkpoint_rejects_duplicate_and_missing_tensors(tmp_path):
     model = petit_modele()
     path = tmp_path / "duplicate.hex"
     path.write_text(
-        "EGSA-HEX v1\\nT emb.weight 256 16\\n"
-        + (bytes(256 * 16 * 4).hex()) + "\\n"
-        + "T emb.weight 256 16\\n" + (bytes(256 * 16 * 4).hex()) + "\\n",
+        "EGSA-HEX v1\nT emb.weight 256 16\n"
+        + (bytes(256 * 16 * 4).hex()) + "\n"
+        + "T emb.weight 256 16\n" + (bytes(256 * 16 * 4).hex()) + "\n",
         encoding="ascii",
     )
     with pytest.raises(ValueError, match="duplique"):
@@ -122,7 +122,7 @@ def test_wiki_cleaner_removes_markup():
 
 def test_docs_builder_creates_utf8_corpus_and_metadata(tmp_path, monkeypatch):
     archive = tmp_path / "docs.tar.gz"
-    content = "---\\ntitle: test\\n---\\n# Documentation\\n\\nTexte utile."
+    content = "---\ntitle: test\n---\n# Documentation\n\nTexte utile."
     with tarfile.open(archive, "w:gz") as tar:
         data = content.encode("utf-8")
         info = tarfile.TarInfo("docs/page.md")
