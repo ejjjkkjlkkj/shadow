@@ -56,7 +56,7 @@ jobs:
 
       - name: Creer la graine (EGSA hexadecimal) si absente
         run: |
-          if [ ! -f models/shadow/checkpoint.hex ]; then python generer_graine.py --graine 20261130 --sortie graine/graine.hex; fi
+          if [ ! -f models/shadow/dernier-checkpoint.hex ]; then python generer_graine.py --graine 20261130 --sortie graine/graine.hex; fi
 
       - name: Telecharger la documentation Windows ML et les depots Microsoft (CC BY 4.0 ou MIT)
         run: |
@@ -77,7 +77,7 @@ jobs:
 
       - name: Entrainer (reprise du dernier checkpoint publie, sinon graine)
         run: |
-          if [ -f models/shadow/checkpoint.hex ]; then INIT=models/shadow/checkpoint.hex; else INIT=graine/graine.hex; fi
+          if [ -f models/shadow/dernier-checkpoint.hex ]; then INIT=models/shadow/dernier-checkpoint.hex; else INIT=graine/graine.hex; fi
           python entrainer_texte.py --corpus corpus/corpus.txt --graine "$INIT" --sortie run --minutes "$SHADOW_TRAIN_MINUTES"
 
       - name: Sauvegarder en artefact (filet de securite)
