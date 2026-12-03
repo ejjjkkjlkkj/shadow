@@ -25,6 +25,17 @@ def empreinte_fichier(chemin: str) -> tuple[str, int]:
             taille += len(bloc)
     return digest.hexdigest(), taille
 
+
+def meta_source(chemin: str, licence: str) -> dict:
+    empreinte, taille = empreinte_fichier(chemin)
+    return {
+        "archive": Path(chemin).name,
+        "licence": licence,
+        "sha256": empreinte,
+        "octets_archive": taille,
+    }
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--archives", nargs="*", default=[], help="archives sans licence specifiee")
