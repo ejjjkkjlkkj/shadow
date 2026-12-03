@@ -59,11 +59,16 @@ def importer_hex(modele, chemin):
     i = 1
     while i < len(lignes):
         morceaux = lignes[i].split()
-        if morceaux[0] != "T" or i + 1 >= len(lignes):
+        if len(morceaux) < 3 or morceaux[0] != "T" or i + 1 >= len(lignes):
             raise ValueError("graine mal formee")
         nom = morceaux[1]
-        forme = tuple(int(s) for s in morceaux[2:])
-        donnees = np.frombuffer(bytes.fromhex(lignes[i + 1]), dtype="<f4")
+        try:
+            forme = tuple(int(dim) for dim in morceaux[2:])
+            donnees = np.frombuffer(bytes.fromhex(lignes[i + 1]), dtype="<f4")
+        except (ValueError, OverflowError) as exc:
+            raise ValueError("forme ou donnees hexadecimales invalides : " + nom) from exc
+        if any(dim <= 0 for dim in forme):
+            raise ValueError("dimension invalide : " + nom)
         if nom in charge:
             raise ValueError("tenseur duplique : " + nom)
         if nom not in attendu or tuple(attendu[nom].shape) != forme or donnees.size != int(np.prod(forme)):
@@ -72,10 +77,33 @@ def importer_hex(modele, chemin):
             raise ValueError("valeurs non finies dans le tenseur : " + nom)
         charge[nom] = torch.from_numpy(donnees.copy()).reshape(forme)
         i += 2
-    manquants = set(attendu) - set(charge) - {"masque"}
-    if manquants:
-        raise ValueError("tenseurs manquants : " + ", ".join(sorted(manquants)))
-    modele.load_state_dict(charge, strict=False)
+    manquants = set(attendu) - set(charge)
+    supplementaires = set(charge) - set(attendu)
+    if manquants or supplementaires:
+        raise ValueError("tenseurs manquants ou supplementaires")
+    modele.load_state_dict(charge, strict=True)
+
+
+def charger_checkpoint(chemin, modele, opt):
+    """Charge un checkpoint PyTorch sans autoriser la deserialisation pickle arbitraire."""
+    try:
+        etat = torch.load(chemin, map_location="cpu", weights_only=True)
+    except TypeError as exc:
+        raise RuntimeError("PyTorch doit prendre en charge torch.load(weights_only=True)") from exc
+    if not isinstance(etat, dict) or set(etat) != {"modele", "opt", "pas"}:
+        raise ValueError("structure de checkpoint invalide")
+    if type(etat["pas"]) is not int or etat["pas"] < 0:
+        raise ValueError("compteur de pas invalide")
+    if not isinstance(etat["modele"], dict) or not isinstance(etat["opt"], dict):
+        raise ValueError("etats modele/optimiseur invalides")
+    for nom, tenseur in etat["modele"].items():
+        if not isinstance(tenseur, torch.Tensor):
+            raise ValueError("poids invalide : " + str(nom))
+        if torch.is_floating_point(tenseur) and not torch.isfinite(tenseur).all():
+            raise ValueError("poids non fini : " + str(nom))
+    modele.load_state_dict(etat["modele"], strict=True)
+    opt.load_state_dict(etat["opt"])
+    return etat["pas"]
 
 
 def lot(data, debut, fin, taille, ctx, rng):
@@ -117,8 +145,10 @@ def main():
 
     torch.manual_seed(a.seed)
     rng = np.random.default_rng(a.seed)
-    if a.minutes <= 0 or a.lot < 1 or a.ctx < 2 or a.lr <= 0:
-        p.error("--minutes, --lr doivent etre positifs ; --lot >= 1 et --ctx >= 2")
+    if (not math.isfinite(a.minutes) or a.minutes <= 0
+            or a.lot < 1 or a.ctx < 2
+            or not math.isfinite(a.lr) or a.lr <= 0):
+        p.error("--minutes et --lr doivent etre finis et positifs ; --lot >= 1 et --ctx >= 2")
     if not os.path.isfile(a.corpus) or os.path.getsize(a.corpus) == 0:
         p.error("corpus absent ou vide : " + a.corpus)
     data = np.memmap(a.corpus, dtype=np.uint8, mode="r")
@@ -132,10 +162,7 @@ def main():
     point = os.path.join(a.sortie, "dernier.pt")
     pas = 0
     if os.path.exists(point):
-        etat = torch.load(point, map_location="cpu")
-        modele.load_state_dict(etat["modele"])
-        opt.load_state_dict(etat["opt"])
-        pas = etat["pas"]
+        pas = charger_checkpoint(point, modele, opt)
         print("reprise au pas " + str(pas))
     elif a.graine:
         importer_hex(modele, a.graine)
