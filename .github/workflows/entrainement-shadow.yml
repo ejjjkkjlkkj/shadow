@@ -73,7 +73,7 @@ jobs:
 
       - name: Construire le corpus (Windows ML en premier)
         run: |
-          python tools/build_docs_corpus.py --archives-cc-by archives/windows-ai-docs.tar.gz archives/win32.tar.gz archives/windows-driver-docs.tar.gz archives/windows-dev-docs.tar.gz archives/windowsserverdocs.tar.gz archives/windows-driver-docs-ddi.tar.gz archives/sysinternals.tar.gz archives/windows-topic-specific-samples.tar.gz archives/dotnet_docs.tar.gz --archives-mit archives/microsoft_WindowsAppSDK.tar.gz archives/microsoft_ai-dev-gallery.tar.gz archives/microsoft_Windows-Machine-Learning.tar.gz --max-mb "$SHADOW_CORPUS_MB" --sortie corpus
+          python tools/build_docs_corpus.py --archives-cc-by archives/windows-ai-docs.tar.gz archives/win32.tar.gz archives/windows-driver-docs.tar.gz archives/windows-dev-docs.tar.gz archives/windowsserverdocs.tar.gz archives/windows-driver-docs-ddi.tar.gz archives/sysinternals.tar.gz archives/dotnet_docs.tar.gz --archives-mit archives/windows-topic-specific-samples.tar.gz archives/microsoft_WindowsAppSDK.tar.gz archives/microsoft_ai-dev-gallery.tar.gz archives/microsoft_Windows-Machine-Learning.tar.gz --max-mb "$SHADOW_CORPUS_MB" --sortie corpus
 
       - name: Entrainer (reprise du dernier checkpoint publie, sinon graine)
         run: |
